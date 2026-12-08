@@ -2,7 +2,7 @@
 /* Калькулятор курсовой «Разработка технологической схемы прокладки подземного
    трубопровода участка дождевой канализации» (методичка Б. К. Папова, СГУ, 2023). */
 
-const KEY = 'anya-kursovaya-v1';
+const KEY = 'anya-kursovaya-v2';
 const $ = s => document.querySelector(s);
 const num = v => (v === '' || v == null) ? NaN : parseFloat(String(v).replace(',', '.'));
 const fin = Number.isFinite;
@@ -81,12 +81,15 @@ const SCHEMA = [
 const ITEM = {};
 SCHEMA.forEach(g => g.items.forEach(it => ITEM[it.k] = it));
 
-/* ---------- пример из методички (прил. 4) ---------- */
+/* ---------- трасса варианта 7, снята со схемы DWG ----------
+   Горизонтали приняты 47–63 м с шагом 1 м (подписей высот в DWG нет).
+   Для каждой точки: расстояние от предыдущей, колодец, H1/H2 — соседние
+   горизонтали, l — от точки до H1, L — между H1 и H2 (м, по плану М 1:1000),
+   red — проектная отметка: ложбину в т. 11–13 подсыпаем, иначе труба
+   между колодцами 2 и 3 уходит глубже 3 м. */
+const SCHEME = [[0,0,49,50,5.6,16.81],[9.76,1,49,50,9.57,14.85],[10,0,50,51,3.43,14.33],[10,0,50,51,11.55,13.95],[10,0,51,52,5.98,9.62],[10,0,52,53,3.61,10.51],[10,0,53,54,0.07,7.39],[9.98,1,53,54,6.96,9.5],[10,0,53,54,6.53,11.87],[10,0,53,54,3.41,12.26],[10,0,52,53,12.94,13.21,53.15],[10,0,52,53,13.34,15.32,53.40],[10,0,53,54,2.77,8.98,53.65],[10,0,54,55,2.59,4.55],[10.93,1,55,56,8.1,14.08],[10,0,56,57,2.45,12.93],[10,0,56,57,9.02,12.11],[10,0,57,58,3.88,10.3],[10,0,58,59,1.5,11.13],[10,0,58,59,9.21,10.52],[6.95,1,59,60,4.32,12.97],[10.83,0,60,61,7.12,21.63]];
 function samplePoints() {
-  const d = [0, 9.76, 10, 10, 10, 10, 10, 9.98, 10, 10, 10, 5.5, 7.05, 10, 10.93, 10, 10, 6.34, 10, 10, 6.95, 10.83];
-  const h = [58.87, 59.10, 59.54, 60.05, 60.45, 61.07, 61.48, 61.83, 61.81, 61.73, 61.62, 61.54, 61.52, 61.65, 61.82, 62.06, 62.31, 62.78, 63.45, 63.88, 64.21, 64.72];
-  const mh = new Set([1, 7, 14, 20]);
-  return d.map((x, i) => ({ dist: i ? String(x) : '', black: String(h[i]), H1: '', H2: '', l: '', L: '', red: '', mh: mh.has(i) }));
+  return SCHEME.map(([d, mh, H1, H2, l, L, red], i) => ({ dist: i ? String(d) : '', black: '', H1: String(H1), H2: String(H2), l: String(l), L: String(L), red: red ? String(red) : '', mh: !!mh }));
 }
 
 /* ---------- состояние ---------- */
@@ -142,24 +145,67 @@ function compute() {
   R.upFirst = upFirst;
   const gp = pts.map(p => p.red - hmin - Dvn - t); // наибольшая допустимая отметка лотка
   const ord = upFirst ? keys.slice() : keys.slice().reverse();
-  const inv = {}, invAuto = {};
-  ord.forEach((k, j) => {
-    let a;
-    if (j === 0) a = floor2(gp[k]);
-    else {
-      const p = ord[j - 1], len = Math.abs(pts[k].x - pts[p].x);
-      let cmax = Math.min(gp[k], inv[p] - imin * len);
+  // Подбор отметок лотка в ключевых точках перебором (шаг 1 см): минимум площади
+  // выемки по всей трассе при глубине до верха трубы ≥ hmin и уклоне ≥ imin.
+  // Глубина > hmax допускается только со штрафом (если иначе нельзя).
+  const bW = P('b'), zOff = t + P('hBase') + P('hPrep');
+  const mOf0 = H => H <= 1.5 ? P('m15') : H <= 3 ? P('m3') : P('m5');
+  const w = pts.map((p, i) => ((i < n - 1 ? pts[i + 1].x - p.x : 0) + (i ? p.x - pts[i - 1].x : 0)) / 2);
+  const ptCost = (i, v) => {
+    const H = pts[i].black - (v - zOff);
+    const ex = (pts[i].red - v - Dvn - t) - hmax;
+    return w[i] * H * (bW + mOf0(H) * H) + (ex > 0.005 ? 1e4 * ex : 0);
+  };
+  const solve = cand => {
+    let cost = cand[0].map(v => ptCost(ord[0], v));
+    const back = [null];
+    for (let j = 1; j < ord.length; j++) {
+      const p = ord[j - 1], k = ord[j], len = Math.abs(pts[k].x - pts[p].x);
       const lo = Math.min(p, k), hi = Math.max(p, k);
-      for (let i = lo + 1; i < hi; i++) {
-        const s = Math.abs(pts[i].x - pts[p].x);
-        if (s > 0) cmax = Math.min(cmax, inv[p] - (inv[p] - gp[i]) * len / s);
-      }
-      a = floor2(cmax);
+      const mids = [];
+      for (let i = lo + 1; i < hi; i++) mids.push([i, Math.abs(pts[i].x - pts[p].x) / len]);
+      const nc = new Array(cand[j].length).fill(Infinity), bk = new Array(cand[j].length).fill(-1);
+      cand[j].forEach((v, vi) => {
+        const base = ptCost(k, v);
+        for (let ui = 0; ui < cand[j - 1].length; ui++) {
+          const u = cand[j - 1][ui];
+          if (!fin(cost[ui]) || u - v < imin * len - 1e-6) continue;
+          let c = cost[ui] + base, ok = true;
+          for (const [i, r] of mids) {
+            const iv = u + (v - u) * r;
+            if (iv > gp[i] + 1e-6) { ok = false; break; }
+            c += ptCost(i, iv);
+          }
+          if (ok && c < nc[vi]) { nc[vi] = c; bk[vi] = ui; }
+        }
+      });
+      cost = nc; back.push(bk);
     }
-    invAuto[k] = a;
+    let vi = cost.indexOf(Math.min(...cost));
+    if (!fin(cost[vi])) return null;
+    const res = [];
+    for (let j = ord.length - 1; j >= 0; j--) { res[j] = cand[j][vi]; if (j) vi = back[j][vi]; }
+    return res;
+  };
+  // сначала грубо (шаг 5 см), затем уточнение ±10 см с шагом 1 см
+  const grid = (step, J, around) => ord.map((k, j) => {
     const o = num(S.invOver[k]);
-    inv[k] = fin(o) ? o : a;
+    if (fin(o)) return [o];
+    const top = floor2(gp[k]);
+    const hiV = around ? Math.min(top, around[j] + 0.10) : top;
+    const loV = around ? around[j] - 0.10 : top - J * step;
+    const out = [];
+    for (let v = hiV; v >= loV - 1e-9; v -= step) out.push(+v.toFixed(2));
+    return out;
   });
+  const coarse = solve(grid(0.05, 120));
+  const best = coarse ? solve(grid(0.01, 0, coarse)) || coarse : solve(grid(0.01, 600));
+  if (!best) {
+    R.err.push('Не удалось подобрать положение трубы с уклоном ≥ ' + imin + ' и глубиной ≥ ' + hmin + ' м. Проверьте отметки или ручные значения лотка.');
+    return R;
+  }
+  const inv = {}, invAuto = {};
+  ord.forEach((k, j) => { inv[k] = invAuto[k] = best[j]; });
   R.inv = inv; R.invAuto = invAuto;
 
   // отметки лотка во всех точках (линейно между ключевыми)
@@ -662,7 +708,7 @@ $('#clear-pts').addEventListener('click', () => {
   S.invOver = {}; S.sample = false; renderPoints(); schedule();
 });
 $('#sample-pts').addEventListener('click', () => {
-  if (!S.sample && !confirm('Заменить вашу трассу примером из методички?')) return;
+  if (!S.sample && !confirm('Вернуть трассу, снятую со схемы варианта 7? Ваши правки в таблице пропадут.')) return;
   S.points = samplePoints(); S.invOver = {}; S.sample = true; renderPoints(); schedule();
 });
 
