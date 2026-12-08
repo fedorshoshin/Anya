@@ -118,6 +118,10 @@ details .f { margin: 4px 0; }
 .okmsg { color: var(--ok); font-weight: 600; }
 .copy { margin: 4px 0 16px; }
 
+/* sheet preview */
+.sheet-wrap { background: #fff; }
+.sheet { display: block; width: 100%; min-width: 840px; height: auto; }
+
 /* chart */
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; margin: 8px 0; color: var(--ink-2); }
 .legend i { display: inline-block; width: 24px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 8px; }

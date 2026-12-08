@@ -388,6 +388,7 @@ function renderAll() {
   renderWells(R, P);
   renderMat(R, P);
   renderTotal(R, P);
+  if (window.scheduleDrawing) window.scheduleDrawing();
 }
 
 function renderInterp(R) {
@@ -630,8 +631,8 @@ function renderMat(R, P) {
     ${FB('Подсыпка щебнем (приямки + под колодцы)', `V = V<sub>пр</sub> + n<sub>к</sub>·a²·h<sub>щ</sub> = ${f(R.Vpr)} + ${R.wells.length}·${f(P('aPit'))}²·${f(P('hCrush'))} = <b>${f(R.Vcrush)} м³</b>`)}`;
 }
 
-function renderTotal(R, P) {
-  const rows = [
+function totalRows(R, P) {
+  return [
     ['1', 'Выемка грунта', 'м³', f0(R.V), 'Экскаватор'],
     ['2', 'Обратная засыпка местным грунтом', 'м³', f0(R.Vloc), 'Экскаватор, бульдозер'],
     ['3', 'Обратная засыпка гравийно-галечниковым грунтом', 'м³', f0(R.Vgr), 'Вручную'],
@@ -655,6 +656,10 @@ function renderTotal(R, P) {
     ['12', 'Чистовая планировка поверхности обратной засыпки', 'м²', f0(R.Splan), 'Вручную'],
     ['13', 'Вывоз излишков грунта', 'м³', f0(R.Vvyv), 'Автосамосвал'],
   ];
+}
+
+function renderTotal(R, P) {
+  const rows = totalRows(R, P);
   $('#total').innerHTML = `<div class="wrap"><table id="t-total"><thead><tr><th>№ п/п</th><th class="l">Наименование работ</th><th>Ед. изм.</th><th>Количество</th><th class="l">Примечание</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${r[0]}</td><td class="l">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="l">${r[4]}</td></tr>`).join('')}
     </tbody></table></div>${copyBtn('t-total')}
