@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Курсовая: дождевая канализация — расчёт</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="container">
+    <h1>Прокладка трубопровода дождевой канализации</h1>
+    <p class="lead">Калькулятор курсовой работы по методичке Б.&nbsp;К.&nbsp;Папова (СГУ, 2023). Вводите свои данные — все формулы ниже пересчитываются сразу, с подставленными числами.</p>
+    <nav class="toc" aria-label="Разделы">
+      <a href="#s-input">1. Исходные данные</a>
+      <a href="#s-route">2. Трасса и отметки</a>
+      <a href="#s-relief">3. Анализ рельефа</a>
+      <a href="#s-cross">4. Поперечный профиль</a>
+      <a href="#s-long">5. Продольный профиль</a>
+      <a href="#s-ozr">6. Объёмы земляных работ</a>
+      <a href="#s-wells">7. Колодцы</a>
+      <a href="#s-mat">8. Материалы и монтаж</a>
+      <a href="#s-total">9. Таблица объёмов работ</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <section id="s-input" class="card">
+    <h2>1. Исходные данные</h2>
+    <div class="row">
+      <label class="field">
+        <span>Вариант</span>
+        <select id="variant"></select>
+      </label>
+      <div id="variant-info" class="variant-info"></div>
+    </div>
+    <p class="muted">Значения ниже подставлены по варианту и методичке. Любое можно изменить — поле станет выделенным, а «↺» вернёт значение по умолчанию.</p>
+    <div id="params"></div>
+  </section>
+
+  <section id="s-route" class="card">
+    <h2>2. Трасса и «чёрные» отметки</h2>
+    <p>Точки по оси трассы: начало, колодцы, точки через 10&nbsp;м, конец. Для каждой точки задайте расстояние от предыдущей и отметку земли. Отметьте галочкой точки, где стоят колодцы. Отметку можно ввести готовую или получить интерполяцией между горизонталями: заполните H₁, H₂ (отметки соседних горизонталей) и l, L (измеренные на плане, в одних единицах) — и она посчитается по формуле H<sub>x</sub> = H₁ + Δh·l/L.</p>
+    <p class="note" id="sample-note">Сейчас в таблице <b>пример из методички</b>. Замените на свои данные со своей схемы.</p>
+    <div class="wrap"><table class="inputs" id="pts"></table></div>
+    <div class="btns">
+      <button type="button" id="add-pt">+ Добавить точку</button>
+      <button type="button" id="clear-pts" class="ghost">Очистить таблицу</button>
+      <button type="button" id="sample-pts" class="ghost">Вернуть пример</button>
+    </div>
+    <div id="interp"></div>
+  </section>
+
+  <section id="s-relief" class="card"><h2>3. Анализ рельефа</h2><div id="relief"></div></section>
+  <section id="s-cross" class="card"><h2>4. Типовой поперечный профиль</h2><div id="cross"></div></section>
+  <section id="s-long" class="card"><h2>5. Продольный профиль</h2><div id="long"></div></section>
+  <section id="s-ozr" class="card"><h2>6. Объёмы земляных работ</h2><div id="ozr"></div></section>
+  <section id="s-wells" class="card"><h2>7. Смотровые колодцы</h2><div id="wells"></div></section>
+  <section id="s-mat" class="card"><h2>8. Материалы, трубы, монтаж</h2><div id="mat"></div></section>
+  <section id="s-total" class="card"><h2>9. Таблица основных объёмов работ</h2><div id="total"></div></section>
+
+  <p class="muted foot">Данные сохраняются в этом браузере автоматически. Кнопка «Копировать для Excel» копирует таблицу так, чтобы её можно было вставить в Excel или Word.</p>
+</main>
+
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
